@@ -47,17 +47,22 @@ export function animatePage(main) {
       for (let n = 0; n < 2; n++) originals.forEach((child) => copies.push(r.el.appendChild(child.cloneNode(true))));
       r.x = 0;
     });
+    // measured only when a row changes size: asking every frame forces the browser to lay the page out again
+    const sizes = new ResizeObserver(() => rows.forEach((r) => { r.third = r.el.scrollWidth / 3; }));
+    rows.forEach((r) => { r.third = r.el.scrollWidth / 3; sizes.observe(r.el); });
+    document.fonts.ready.then(() => rows.forEach((r) => { r.third = r.el.scrollWidth / 3; }));
     const tick = (_, ms) => {
       const v = Math.abs(lenis?.velocity || 0);
       rows.forEach((r) => {
-        const third = r.el.scrollWidth / 3;
+        const { third } = r;
+        if (!third) return;
         r.x += r.dir * (0.045 + v * 0.01) * Math.min(ms, 50);
         r.x = ((r.x % third) - third) % third;
         r.el.style.transform = `translate3d(${r.x}px,0,0)`;
       });
     };
     gsap.ticker.add(tick);
-    return () => { gsap.ticker.remove(tick); copies.forEach((c) => c.remove()); };
+    return () => { sizes.disconnect(); gsap.ticker.remove(tick); copies.forEach((c) => c.remove()); };
   }, main);
 
   return () => ctx.revert();

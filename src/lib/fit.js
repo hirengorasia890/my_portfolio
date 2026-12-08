@@ -22,9 +22,12 @@ export function fitSections(main) {
     }
   };
   let timer;
+  let width = innerWidth;
   const again = () => { clearTimeout(timer); timer = setTimeout(() => { fit(); ScrollTrigger.refresh(); }, 150); };
+  // a phone's address bar sliding away is also a "resize": only a change of width matters there
+  const resized = () => { if (innerWidth >= 980 || innerWidth !== width) again(); width = innerWidth; };
   fit();
   document.fonts.ready.then(again);
-  addEventListener('resize', again);
-  return () => { clearTimeout(timer); removeEventListener('resize', again); };
+  addEventListener('resize', resized);
+  return () => { clearTimeout(timer); removeEventListener('resize', resized); };
 }

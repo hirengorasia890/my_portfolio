@@ -381,8 +381,8 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
     return null;
   }
   const small = Math.min(screen.width, screen.height) < 700;
-  const N = small ? 45000 : Math.min(150000, photo ? photo.count : 70000);
-  const dpr = Math.min(devicePixelRatio, small ? 1.6 : 1.75);
+  const N = small ? 22000 : Math.min(150000, photo ? photo.count : 70000);
+  const dpr = Math.min(devicePixelRatio, small ? 1.25 : 1.75); // phones: fewer pixels to fill, so scrolling stays smooth
   renderer.setPixelRatio(dpr);
 
   const scene = new THREE.Scene();
@@ -468,7 +468,7 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
     cam.aspect = w / h;
     cam.updateProjectionMatrix();
     halfW = halfH * cam.aspect;
-    baseSize = (small ? 34 : 44) * dpr * Math.min(1.35, Math.max(0.7, h / 850));
+    baseSize = (small ? 36 : 44) * dpr * Math.min(1.35, Math.max(0.7, h / 850));
   }
   addEventListener('resize', resize);
   resize();
@@ -488,7 +488,13 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
   const turn = new THREE.Vector2(); // how far the portrait is turned: x around the upright axis, y nodding
 
   const clock = new THREE.Timer();
+  // Small screens never morph or travel. The shape has a place (a section's window, or the background behind
+  // the text); to change place or shape it fades out, is moved while unseen, and fades back in.
+  let spot = null, fade = 0, drawn = 0, restY = 0, restScale = 1;
   function frame(now) {
+    // resting behind the text, a phone draws every other frame, leaving the rest of the time to scrolling
+    if (small && spot?.at === -1 && fade === 1 && now - drawn < 30) return;
+    drawn = now;
     clock.update(now);
     const dt = Math.min(clock.getDelta(), 1); // real elapsed time, so slow devices still keep up
     const time = reduced ? 0 : clock.getElapsed();
@@ -507,6 +513,21 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
       mix = THREE.MathUtils.smoothstep(bridge.t, 0, 1);
       if (bridge.t === 1) bridge = null;
     }
+    if (!wide) {
+      bridge = null;
+      const a = want.anchor;
+      // a window must be well into view to take the shape, and nearly gone to give it up
+      const inWindow = a && a.section >= 0 && a.seen > (spot?.at === a.section ? 0.02 : 0.2);
+      const at2 = inWindow ? a.section : -1;
+      const key = keys[inWindow ? a.section : Math.min(keys.length - 1, want.index + (want.p > 0.5 ? 1 : 0))];
+      spot ??= { at: at2, key };
+      const stays = spot.at === at2 && spot.key.i === key.i;
+      fade = THREE.MathUtils.clamp(fade + (stays ? dt / 0.7 : -dt / 0.3), 0, 1);
+      if (stays) spot.key = key;
+      else if (fade === 0) spot = { at: at2, key };
+      from = to = spot.key;
+      mix = 0;
+    } else spot = null;
     showing = mix < 0.5 ? from : to;
     const blend = (a, b) => THREE.MathUtils.lerp(a, b, mix);
 
@@ -532,21 +553,26 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
       x = THREE.MathUtils.lerp(x, Math.min(x, halfW - 3.1 * scale), faceShare);
       if (from.side * to.side < 0) alpha *= 0.15 + 0.85 * Math.min(1, side * side); // fade while crossing over the text
     } else {
-      // small screens: the shape is the page's background, large and quiet behind the text. Where a section
-      // has an empty window, it comes forward into it, bright, and settles back as the window scrolls away.
-      const a = want.anchor;
-      const t = a ? THREE.MathUtils.smoothstep(a.seen, 0.15, 0.85) : 0;
+      // behind the text the shape is large and quiet; in a window it is bright and scrolls with the page
       const face = names[to.i] === 'portrait'; // the photo is not stretched over the whole screen
-      scale = face ? Math.min(0.75, halfW / 4.2) : Math.min(1.15, halfW / 2.7, (2 * halfH) / 7);
-      alpha = light || face || names[to.i] === 'hub' ? 0.1 : 0.2; // ink on paper, and the hub's lit data, read stronger
-      if (a) {
-        let near = Math.min(halfW / 4.1, (a.height * 2 * halfH) / (innerHeight < 520 ? 8 : 6.1), 1);
-        if (names[to.i] === 'funnel') near *= 0.85; // the tallest shape: keep its mouth below the header
-        if (names[to.i] === 'hub') near *= 0.88; // a wide shape: keep it clear of the header and the text
-        y = THREE.MathUtils.lerp(0, (0.5 - a.center) * 2 * halfH, t);
-        scale = THREE.MathUtils.lerp(scale, near, t);
-        alpha = THREE.MathUtils.lerp(alpha, 0.95, t);
+      if (spot.at === -1) {
+        restY = 0;
+        restScale = face ? Math.min(0.75, halfW / 4.2) : Math.min(1.15, halfW / 2.7, (2 * halfH) / 7);
+        alpha = light || face || names[to.i] === 'hub' ? 0.1 : 0.2; // ink on paper, and the hub's lit data, read stronger
+      } else {
+        const a = want.anchor;
+        alpha = 0; // its window has left the screen: stay where it was until moved
+        if (a && a.section === spot.at) {
+          restY = (0.5 - a.center) * 2 * halfH;
+          restScale = Math.min(halfW / 4.1, (a.height * 2 * halfH) / (innerHeight < 520 ? 8 : 6.1), 1);
+          if (names[to.i] === 'funnel') restScale *= 0.85; // the tallest shape: keep its mouth below the header
+          if (names[to.i] === 'hub') restScale *= 0.88; // a wide shape: keep it clear of the header and the text
+          alpha = 0.95;
+        }
       }
+      y = restY;
+      scale = restScale;
+      alpha *= THREE.MathUtils.smoothstep(fade, 0, 1);
     }
     group.position.set(x, y, 0);
     group.scale.setScalar(scale);
@@ -557,20 +583,21 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
     // When the face has arrived, the real photograph takes over and the particles step aside, so nothing
     // is drawn on top of it. Particles are only seen while it assembles or changes into another shape.
     const faceNow = blend(names[from.i] === 'portrait' ? 1 : 0, names[to.i] === 'portrait' ? 1 : 0);
+    const follow = wide ? Math.min(1, ease * 2) : 1; // small screens time their own fade above
     if (picture) {
       const arrived = THREE.MathUtils.smoothstep(faceNow, 0.75, 1) * (1 - THREE.MathUtils.smoothstep(uniforms.uScatter.value, 0.01, 0.2));
       // beside the text it is always at full strength; only on small screens, behind text, does it recede
       const strength = wide ? 1 : Math.min(1, alpha / 0.95);
-      picture.material.opacity += (arrived * strength - picture.material.opacity) * Math.min(1, ease * 2);
+      picture.material.opacity += (arrived * strength - picture.material.opacity) * follow;
       picture.visible = picture.material.opacity > 0.003;
       alpha *= 1 - arrived;
     }
     // the hub's words appear once the shape has formed, and fade with it when it sits behind page text
     const hubNow = blend(names[from.i] === 'hub' ? 1 : 0, names[to.i] === 'hub' ? 1 : 0);
     const written = THREE.MathUtils.smoothstep(hubNow, 0.7, 1) * (1 - THREE.MathUtils.smoothstep(uniforms.uScatter.value, 0.01, 0.2)) * Math.min(1, alpha / 0.8);
-    words.material.opacity += (written - words.material.opacity) * Math.min(1, ease * 2);
+    words.material.opacity += (written - words.material.opacity) * follow;
     words.visible = words.material.opacity > 0.003;
-    uniforms.uAlpha.value += (alpha - uniforms.uAlpha.value) * Math.min(1, ease * 2);
+    uniforms.uAlpha.value += (alpha - uniforms.uAlpha.value) * follow;
 
     mouse.lerp(ndc, Math.min(1, ease * 2));
     uniforms.uMouse.value.set(mouse.x * halfW, mouse.y * halfH);
@@ -602,6 +629,8 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
       bridge = { from: showing, t: 0 };
       keys = next;
       progress = null;
+      spot = null;
+      fade = 0;
       Object.assign(want, { index: 0, p: 0, anchor: null });
     },
     // index: section being left, p: how far towards the next one, anchor: window on small screens
