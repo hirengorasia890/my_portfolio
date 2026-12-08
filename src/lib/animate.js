@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { lenis } from './scroll.js';
-import { reduced } from './env.js';
+import { narrow, reduced } from './env.js';
 
 // All scroll animation for one page. Returns the function that removes it again.
 export function animatePage(main) {
@@ -26,7 +26,8 @@ export function animatePage(main) {
       y: 44, opacity: 0, duration: 0.9, ease: 'power3.out', clearProps: 'transform,opacity',
       scrollTrigger: { trigger: el, start: 'top 94%' },
     }));
-    if ($('[data-words]')) gsap.fromTo($$('.statement .word'), { opacity: 0.28 }, {
+    // word by word as you scroll: on a phone this repaints the paragraph all the way, so it is left whole
+    if ($('[data-words]') && !narrow.matches) gsap.fromTo($$('.statement .word'), { opacity: 0.28 }, {
       opacity: 1, stagger: 0.1, ease: 'none',
       scrollTrigger: { trigger: $('.statement .big-text'), start: 'top 92%', end: 'center 58%', scrub: true },
     });

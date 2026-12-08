@@ -454,7 +454,7 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
   paint();
 
   const mouse = new THREE.Vector2(), ndc = new THREE.Vector2(9, 9);
-  const want = { index: 0, p: 0, anchor: null };
+  const want = { index: 0, p: 0 };
   const accentA = new THREE.Color(), accentB = new THREE.Color();
   let baseSize = 40;
   let progress = null, halfW = 8, wide = true, lastW = 0, lastH = 0, side = keys[0].side;
@@ -488,13 +488,69 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
   const turn = new THREE.Vector2(); // how far the portrait is turned: x around the upright axis, y nodding
 
   const clock = new THREE.Timer();
-  // Small screens never morph or travel. The shape has a place (a section's window, or the background behind
-  // the text); to change place or shape it fades out, is moved while unseen, and fades back in.
-  let spot = null, fade = 0, drawn = 0, restY = 0, restScale = 1;
+  // ---------- small screens ----------
+  // There the page scrolls on its own, and a canvas that tries to chase it always trails behind. So every
+  // window gets its own picture, which is part of the page and scrolls with it. One hidden renderer paints
+  // them all: each once, then only the one in view keeps moving.
+  let panes = [], drawn = 0, backShape = null, backTimer = 0;
+  const back = document.createElement('canvas'); // the same shape, large and faint, behind the text
+  back.id = 'backdrop';
+  back.setAttribute('aria-hidden', 'true');
+  canvas.after(back);
+  const watch = new IntersectionObserver((entries) => entries.forEach((e) => {
+    const pane = panes.find((p) => p.el === e.target);
+    if (pane) pane.seen = e.isIntersecting ? e.intersectionRatio : 0;
+  }), { threshold: [0, 0.1, 0.25, 0.5, 0.75, 1] });
+
+  function setPanes(list) {
+    panes.forEach((p) => { watch.unobserve(p.el); p.canvas.remove(); });
+    panes = list.map(({ el, key }) => {
+      const picture2d = document.createElement('canvas');
+      el.append(picture2d);
+      watch.observe(el);
+      return { el, key, canvas: picture2d, seen: null, fresh: true }; // seen: not yet known
+    });
+    backShape = null;
+  }
+
+  function showBack() {
+    const key = keys[Math.min(keys.length - 1, want.index + (want.p > 0.5 ? 1 : 0))];
+    if (wide || key.i === backShape) return;
+    const source = panes.find((p) => p.key.i === key.i && !p.fresh);
+    if (!source) return; // nothing painted for it (yet): keep what is there
+    backShape = key.i;
+    back.style.opacity = 0;
+    clearTimeout(backTimer);
+    backTimer = setTimeout(() => {
+      back.width = innerWidth;
+      back.height = innerHeight;
+      const w = innerWidth * 1.25, h = w * source.canvas.height / source.canvas.width;
+      back.getContext('2d').drawImage(source.canvas, (innerWidth - w) / 2, (innerHeight - h) / 2, w, h);
+      back.style.opacity = names[key.i] === 'portrait' ? 0.07 : light || names[key.i] === 'hub' ? 0.1 : 0.18;
+    }, 350);
+  }
+
+  // which window to paint now, if any
+  function nextPane() {
+    const fresh = panes.find((p) => p.fresh && p.seen !== null && p.el.clientWidth);
+    if (fresh) return fresh;
+    const inView = panes.reduce((best, p) => (p.seen > (best?.seen ?? 0.05) ? p : best), null);
+    // the portrait is a still photograph once its finished frame has been painted
+    if (inView?.still) return null;
+    return inView;
+  }
+
   function frame(now) {
-    // resting behind the text, a phone draws every other frame, leaving the rest of the time to scrolling
-    if (small && spot?.at === -1 && fade === 1 && now - drawn < 30) return;
-    drawn = now;
+    let pane = null;
+    if (!wide) {
+      if (now - drawn < 30) return; // thirty a second is plenty, and leaves the phone time to scroll
+      pane = nextPane();
+      if (!pane) return; // reading, no window on screen: nothing to draw at all
+      drawn = now;
+    }
+    // a window out of sight is painted already assembled
+    const scatterNow = uniforms.uScatter.value;
+    if (pane && !pane.seen) uniforms.uScatter.value = 0;
     clock.update(now);
     const dt = Math.min(clock.getDelta(), 1); // real elapsed time, so slow devices still keep up
     const time = reduced ? 0 : clock.getElapsed();
@@ -513,21 +569,11 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
       mix = THREE.MathUtils.smoothstep(bridge.t, 0, 1);
       if (bridge.t === 1) bridge = null;
     }
-    if (!wide) {
+    if (pane) {
       bridge = null;
-      const a = want.anchor;
-      // a window must be well into view to take the shape, and nearly gone to give it up
-      const inWindow = a && a.section >= 0 && a.seen > (spot?.at === a.section ? 0.02 : 0.2);
-      const at2 = inWindow ? a.section : -1;
-      const key = keys[inWindow ? a.section : Math.min(keys.length - 1, want.index + (want.p > 0.5 ? 1 : 0))];
-      spot ??= { at: at2, key };
-      const stays = spot.at === at2 && spot.key.i === key.i;
-      fade = THREE.MathUtils.clamp(fade + (stays ? dt / 0.7 : -dt / 0.3), 0, 1);
-      if (stays) spot.key = key;
-      else if (fade === 0) spot = { at: at2, key };
-      from = to = spot.key;
+      from = to = pane.key;
       mix = 0;
-    } else spot = null;
+    }
     showing = mix < 0.5 ? from : to;
     const blend = (a, b) => THREE.MathUtils.lerp(a, b, mix);
 
@@ -539,7 +585,7 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
     const lung = names.indexOf('lungs');
     uniforms.uLung.value = blend(from.i === lung ? 1 : 0, to.i === lung ? 1 : 0);
 
-    let x = 0, y = 0, scale, alpha;
+    let x = 0, y = 0, scale, alpha, apparent;
     if (wide) {
       side += (blend(from.side, to.side) - side) * ease;
       x = side * halfW * 0.48;
@@ -553,41 +599,34 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
       x = THREE.MathUtils.lerp(x, Math.min(x, halfW - 3.1 * scale), faceShare);
       if (from.side * to.side < 0) alpha *= 0.15 + 0.85 * Math.min(1, side * side); // fade while crossing over the text
     } else {
-      // behind the text the shape is large and quiet; in a window it is bright and scrolls with the page
-      const face = names[to.i] === 'portrait'; // the photo is not stretched over the whole screen
-      if (spot.at === -1) {
-        restY = 0;
-        restScale = face ? Math.min(0.75, halfW / 4.2) : Math.min(1.15, halfW / 2.7, (2 * halfH) / 7);
-        alpha = light || face || names[to.i] === 'hub' ? 0.1 : 0.2; // ink on paper, and the hub's lit data, read stronger
-      } else {
-        const a = want.anchor;
-        alpha = 0; // its window has left the screen: stay where it was until moved
-        if (a && a.section === spot.at) {
-          restY = (0.5 - a.center) * 2 * halfH;
-          restScale = Math.min(halfW / 4.1, (a.height * 2 * halfH) / (innerHeight < 520 ? 8 : 6.1), 1);
-          if (names[to.i] === 'funnel') restScale *= 0.85; // the tallest shape: keep its mouth below the header
-          if (names[to.i] === 'hub') restScale *= 0.88; // a wide shape: keep it clear of the header and the text
-          alpha = 0.95;
-        }
+      const w = pane.el.clientWidth, h = pane.el.clientHeight;
+      if (w !== lastW || h !== lastH) {
+        lastW = w; lastH = h;
+        renderer.setSize(w, h, false);
+        cam.aspect = w / h;
+        cam.updateProjectionMatrix();
+        halfW = halfH * cam.aspect;
       }
-      y = restY;
-      scale = restScale;
-      alpha *= THREE.MathUtils.smoothstep(fade, 0, 1);
+      scale = Math.min(halfW / 4.1, (2 * halfH) / 6.2);
+      if (names[to.i] === 'funnel') scale *= 0.94; // the tallest shape
+      alpha = 0.95;
+      apparent = scale * h / innerHeight; // how big the shape really is on screen, which sets the point size
+      baseSize = 36 * dpr * Math.min(1.35, Math.max(0.7, innerHeight / 850));
     }
     group.position.set(x, y, 0);
     group.scale.setScalar(scale);
-    uniforms.uSize.value = baseSize * (light ? 0.4 + 0.6 * scale : 0.55 + 0.45 * scale); // smaller shapes get finer points
+    apparent ??= scale;
+    uniforms.uSize.value = baseSize * (light ? 0.4 + 0.6 * apparent : 0.55 + 0.45 * apparent); // smaller shapes get finer points
     // shapes drawn with lines pack points tightly and would burn out to white when glowing
     const dense = THREE.MathUtils.lerp(DENSE[names[from.i]] ?? 1, DENSE[names[to.i]] ?? 1, mix);
     uniforms.uDense.value = light ? dense * 1.15 : (1 + dense) / 2; // faint points vanish on black, so thin them less
     // When the face has arrived, the real photograph takes over and the particles step aside, so nothing
     // is drawn on top of it. Particles are only seen while it assembles or changes into another shape.
     const faceNow = blend(names[from.i] === 'portrait' ? 1 : 0, names[to.i] === 'portrait' ? 1 : 0);
-    const follow = wide ? Math.min(1, ease * 2) : 1; // small screens time their own fade above
+    const follow = pane ? 1 : Math.min(1, ease * 2); // a window's picture is complete in one pass
     if (picture) {
       const arrived = THREE.MathUtils.smoothstep(faceNow, 0.75, 1) * (1 - THREE.MathUtils.smoothstep(uniforms.uScatter.value, 0.01, 0.2));
-      // beside the text it is always at full strength; only on small screens, behind text, does it recede
-      const strength = wide ? 1 : Math.min(1, alpha / 0.95);
+      const strength = 1;
       picture.material.opacity += (arrived * strength - picture.material.opacity) * follow;
       picture.visible = picture.material.opacity > 0.003;
       alpha *= 1 - arrived;
@@ -618,23 +657,47 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
     const level = THREE.MathUtils.lerp(names[from.i] === 'hub' ? 0.15 : 1, names[to.i] === 'hub' ? 0.15 : 1, mix);
     group.rotation.y = THREE.MathUtils.lerp((Math.sin(time * 0.28) * 0.4 + mouse.x * 0.35 * calm) * level, 0, flat);
     group.rotation.x = THREE.MathUtils.lerp(-mouse.y * 0.18 * calm + 0.06, 0, flat);
+    if (!pane) { renderer.render(scene, cam); return; }
     renderer.render(scene, cam);
+    pane.still = names[pane.key.i] === 'portrait' && uniforms.uScatter.value < 0.005;
+    uniforms.uScatter.value = scatterNow;
+    if (pane.canvas.width !== canvas.width || pane.canvas.height !== canvas.height) {
+      pane.canvas.width = canvas.width;
+      pane.canvas.height = canvas.height;
+    }
+    const g = pane.canvas.getContext('2d');
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.drawImage(canvas, 0, 0);
+    if (pane.fresh) { pane.fresh = false; showBack(); }
   }
   renderer.setAnimationLoop(frame);
 
-  addEventListener('themechange', () => { paint(); renderer.render(scene, cam); });
+  // a turned phone needs its pictures painted again
+  let paneWidth = innerWidth;
+  addEventListener('resize', () => {
+    if (innerWidth === paneWidth) return;
+    paneWidth = innerWidth;
+    panes.forEach((p) => { p.fresh = true; });
+    backShape = null;
+  });
+
+  addEventListener('themechange', () => {
+    paint();
+    panes.forEach((p) => { p.fresh = true; });
+    backShape = null;
+    if (wide) renderer.render(scene, cam);
+  });
 
   return {
     setKeys(next) {
       bridge = { from: showing, t: 0 };
       keys = next;
       progress = null;
-      spot = null;
-      fade = 0;
-      Object.assign(want, { index: 0, p: 0, anchor: null });
+      Object.assign(want, { index: 0, p: 0 });
     },
-    // index: section being left, p: how far towards the next one, anchor: window on small screens
-    set(index, p, anchor) { resize(); Object.assign(want, { index, p, anchor }); },
+    // index: section being left, p: how far towards the next one. setPanes: the windows of small screens
+    set(index, p) { resize(); Object.assign(want, { index, p }); showBack(); },
+    setPanes,
     assemble() { gsap.to(uniforms.uScatter, { value: 0, duration: 2.2, ease: 'expo.out' }); },
     wave() { gsap.fromTo(uniforms.uWave, { value: 0.001 }, { value: 1, duration: 1.6, ease: 'power2.out', onComplete: () => { uniforms.uWave.value = 0; } }); },
   };

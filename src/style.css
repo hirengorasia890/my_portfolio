@@ -550,3 +550,14 @@ footer { font-size: 12px; }
   .flow, .versus, .sim, .calc, .smote, .top.solid { backdrop-filter: none; -webkit-backdrop-filter: none; }
   .grain { display: none; }
 }
+
+/* phones and tablets: each window holds its own picture, which scrolls with the page */
+#backdrop { display: none; }
+@media (max-width: 979px) {
+  #gl { display: none; }
+  #backdrop { display: block; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; object-fit: cover; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .35s; }
+  .stage-gap { position: relative; }
+  .stage-gap canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .body { text-shadow: none; }
+}
+
