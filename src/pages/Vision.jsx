@@ -7,10 +7,10 @@ export default function Vision() {
   return (
     <>
       <section className="hero page-hero" data-shape="camera" data-side="1" data-accent="#35e0c2">
-        <div className="stage-gap" aria-hidden="true"></div>
         <div className="col">
           <p className="mono hero-kicker reveal">AUM SmartTech camera software in development</p>
           <h1><span className="line"><Split as="span">{"AUM Vision"}</Split></span><span className="line"><Split as="em">{"is watching out."}</Split></span></h1>
+          <div className="stage-gap" aria-hidden="true"></div>
           <p className="lead reveal">Most CCTV only helps <em>after the damage is done.</em></p>
           <p className="intro reveal">A camera ought to speak up while intervention is still possible. AUM Vision, which we are building, is designed to identify faces and number plates, raise timely alerts, maintain searchable records and automate attendance.</p>
           <dl className="facts reveal"><div><dt>Identifies</dt><dd>Faces and number plates</dd></div><div><dt>Video sources</dt><dd>RTSP, webcam or recordings</dd></div><div><dt>Status</dt><dd>In development</dd></div></dl>
@@ -58,9 +58,9 @@ export default function Vision() {
         </div>
       </section>
       <Link className="next" to="/marketing.html" data-shape="hub" data-side="1" data-accent="#ffd23f" data-dim="0.95">
-        <div className="stage-gap" aria-hidden="true"></div>
         <span className="mono">Explore more</span>
         <strong>Marketing Hub <i>→</i></strong>
+        <div className="stage-gap" aria-hidden="true"></div>
       </Link>
     <Contact />
     </>

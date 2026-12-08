@@ -6,10 +6,10 @@ export default function Website() {
   return (
     <>
       <section className="hero page-hero" data-shape="browser" data-side="1" data-accent="#4d9bff">
-        <div className="stage-gap" aria-hidden="true"></div>
         <div className="col">
           <p className="mono hero-kicker reveal">Live client website in Mombasa, Kenya</p>
           <h1><span className="line"><Split as="span">{"AUM"}</Split></span><span className="line"><Split as="em">{"SmartTech."}</Split></span></h1>
+          <div className="stage-gap" aria-hidden="true"></div>
           <p className="lead reveal">Nobody trusts a security company <em>they can't understand.</em></p>
           <p className="intro reveal">Discerning customers seek clarity before they ever pick up the phone. This website presents five services lucidly, sets out a transparent process and makes requesting a complimentary site survey effortless.</p>
           <dl className="facts reveal"><div><dt>Built with</dt><dd>Next.js, React, TypeScript</dd></div><div><dt>Market</dt><dd>Coastal Kenya</dd></div><div><dt>Status</dt><dd>Live</dd></div></dl>
@@ -48,9 +48,9 @@ export default function Website() {
         </div>
       </section>
       <Link className="next" to="/vision.html" data-shape="camera" data-side="1" data-accent="#35e0c2" data-dim="0.95">
-        <div className="stage-gap" aria-hidden="true"></div>
         <span className="mono">Explore more</span>
         <strong>AUM Vision <i>→</i></strong>
+        <div className="stage-gap" aria-hidden="true"></div>
       </Link>
     <Contact />
     </>

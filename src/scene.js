@@ -247,7 +247,7 @@ const vertexShader = (names) => /* glsl */ `
   ${names.map((_, i) => `attribute vec3 p${i};`).join('\n  ')}
   attribute float seed;
   attribute vec4 pcol;
-  uniform float uFrom, uTo, uMix, uTime, uSize, uScatter, uLung, uWave, uInk, uLight;
+  uniform float uFrom, uTo, uMix, uTime, uSize, uScatter, uLung, uWave, uInk, uLight, uCalm, uSpread;
   uniform vec3 uBase, uAccent;
   varying vec3 vTone;
   varying float vTint, vVis;
@@ -314,7 +314,7 @@ const vertexShader = (names) => /* glsl */ `
       sin(seed * 91.0 + uTime * 0.9 + pos.y),
       cos(seed * 57.0 + uTime * 0.7 + pos.z),
       sin(seed * 33.0 + uTime * 0.8 + pos.x)
-    ) * (0.025 * (1.0 - wP) * (1.0 - 0.7 * crisp) + burst * 0.6 + uScatter * (2.0 + seed * 7.0));
+    ) * (0.025 * (1.0 - wP) * (1.0 - 0.7 * crisp) + burst * 0.6 + uScatter * uSpread * (2.0 + seed * 7.0));
 
     // shock wave when the colour theme changes
     float ring = smoothstep(1.1, 0.0, abs(length(pos) - uWave * 8.0)) * step(0.001, uWave) * (1.0 - uWave);
@@ -339,6 +339,8 @@ const vertexShader = (names) => /* glsl */ `
     world.z += push * 1.1;
     world.xy += (world.xy - uMouse) * push * 0.1;
     vGlow = max(vGlow, push * 0.3);
+
+    vGlow *= uCalm; // behind text the moving highlights are turned down
 
     vec4 mv = viewMatrix * world;
     gl_Position = projectionMatrix * mv;
@@ -399,7 +401,7 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
 
   const uniforms = {
     uFrom: { value: 0 }, uTo: { value: 0 }, uMix: { value: 0 }, uTime: { value: 0 },
-    uScatter: { value: reduced ? 0 : 1 }, uLung: { value: 0 }, uLight: { value: 0 }, uWave: { value: 0 }, uBoost: { value: 1.5 }, uInk: { value: 1 },
+    uScatter: { value: reduced ? 0 : 1 }, uLung: { value: 0 }, uLight: { value: 0 }, uWave: { value: 0 }, uBoost: { value: 1.5 }, uInk: { value: 1 }, uCalm: { value: 1 }, uSpread: { value: 1 },
     uSize: { value: 40 }, uAlpha: { value: 0 }, uMouse: { value: new THREE.Vector2(99, 99) },
     uBase: { value: new THREE.Color() }, uAccent: { value: new THREE.Color() }, uDense: { value: 1 }, uShare: { value: 0.7 },
   };
@@ -462,7 +464,7 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     wide = innerWidth >= 980;
-    if (!w || (w === lastW && h === lastH)) return;
+    if (!wide || !w || (w === lastW && h === lastH)) return; // small screens size the renderer as they draw
     lastW = w; lastH = h;
     renderer.setSize(w, h, false);
     cam.aspect = w / h;
@@ -492,11 +494,11 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
   // There the page scrolls on its own, and a canvas that tries to chase it always trails behind. So every
   // window gets its own picture, which is part of the page and scrolls with it. One hidden renderer paints
   // them all: each once, then only the one in view keeps moving.
-  let panes = [], drawn = 0, backShape = null, backTimer = 0;
-  const back = document.createElement('canvas'); // the same shape, large and faint, behind the text
-  back.id = 'backdrop';
-  back.setAttribute('aria-hidden', 'true');
-  canvas.after(back);
+  // Text without a window of its own (contact, tools, the reading parts of project pages) gets what a PC
+  // shows there: the shape moving faintly behind the words, on the fixed canvas that is otherwise unseen.
+  let panes = [], drawn = 0;
+  let behindKey = null; // shape wanted behind the text now on screen
+  let backKey = null, shown = false, hideAt = 0; // what the fixed canvas is showing
   const watch = new IntersectionObserver((entries) => entries.forEach((e) => {
     const pane = panes.find((p) => p.el === e.target);
     if (pane) pane.seen = e.isIntersecting ? e.intersectionRatio : 0;
@@ -510,24 +512,6 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
       watch.observe(el);
       return { el, key, canvas: picture2d, seen: null, fresh: true }; // seen: not yet known
     });
-    backShape = null;
-  }
-
-  function showBack() {
-    const key = keys[Math.min(keys.length - 1, want.index + (want.p > 0.5 ? 1 : 0))];
-    if (wide || key.i === backShape) return;
-    const source = panes.find((p) => p.key.i === key.i && !p.fresh);
-    if (!source) return; // nothing painted for it (yet): keep what is there
-    backShape = key.i;
-    back.style.opacity = 0;
-    clearTimeout(backTimer);
-    backTimer = setTimeout(() => {
-      back.width = innerWidth;
-      back.height = innerHeight;
-      const w = innerWidth * 1.25, h = w * source.canvas.height / source.canvas.width;
-      back.getContext('2d').drawImage(source.canvas, (innerWidth - w) / 2, (innerHeight - h) / 2, w, h);
-      back.style.opacity = names[key.i] === 'portrait' ? 0.07 : light || names[key.i] === 'hub' ? 0.1 : 0.18;
-    }, 350);
   }
 
   // which window to paint now, if any
@@ -541,11 +525,33 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
   }
 
   function frame(now) {
-    let pane = null;
+    let pane = null, back = null, entry = null;
     if (!wide) {
+      // The photograph first gathers from the whole screen, as on a PC: while it does, it is drawn on the
+      // full-screen canvas over its window, and then handed to the window. Scrolling hands it over at once.
+      const face = panes.find((p) => names[p.key.i] === 'portrait');
+      if (face?.seen && scrollY < 10 && uniforms.uScatter.value >= 0.005) entry = face;
+      canvas.classList.toggle('enter', !!entry);
+      if (entry) { entry.fresh = true; shown = false; canvas.classList.remove('behind', 'fade'); }
+    }
+    if (!wide && !entry) {
       if (now - drawn < 30) return; // thirty a second is plenty, and leaves the phone time to scroll
-      pane = nextPane();
-      if (!pane) return; // reading, no window on screen: nothing to draw at all
+      // never behind a window that is on screen, so there is no second, faint copy of any shape
+      const wanted = panes.every((p) => p.seen !== null && p.seen < 0.08) ? behindKey : null;
+      // the canvas is free for painting windows only while it cannot be seen
+      if (!shown) pane = panes.find((p) => p.fresh && p.seen !== null && p.el.clientWidth) ?? null;
+      if (!pane) {
+        if (wanted) {
+          backKey = wanted; shown = true; hideAt = 0;
+          canvas.classList.add('behind', 'fade');
+        } else if (shown) {
+          if (!hideAt) { hideAt = now + 450; canvas.classList.remove('behind'); } // keeps moving while it fades
+          else if (now > hideAt) shown = false;
+        }
+        if (shown) back = backKey;
+        else pane = nextPane();
+      }
+      if (!pane && !back) return; // nothing on screen to draw
       drawn = now;
     }
     // a window out of sight is painted already assembled
@@ -569,9 +575,10 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
       mix = THREE.MathUtils.smoothstep(bridge.t, 0, 1);
       if (bridge.t === 1) bridge = null;
     }
-    if (pane) {
+    const still = (entry ?? pane)?.key ?? back; // on small screens one shape is drawn as it is, without morphing
+    if (still) {
       bridge = null;
-      from = to = pane.key;
+      from = to = still;
       mix = 0;
     }
     showing = mix < 0.5 ? from : to;
@@ -599,7 +606,8 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
       x = THREE.MathUtils.lerp(x, Math.min(x, halfW - 3.1 * scale), faceShare);
       if (from.side * to.side < 0) alpha *= 0.15 + 0.85 * Math.min(1, side * side); // fade while crossing over the text
     } else {
-      const w = pane.el.clientWidth, h = pane.el.clientHeight;
+      const box = pane ? pane.el : canvas;
+      let w = box.clientWidth, h = box.clientHeight;
       if (w !== lastW || h !== lastH) {
         lastW = w; lastH = h;
         renderer.setSize(w, h, false);
@@ -609,10 +617,23 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
       }
       scale = Math.min(halfW / 4.1, (2 * halfH) / 6.2);
       if (names[to.i] === 'funnel') scale *= 0.94; // the tallest shape
-      alpha = 0.95;
-      apparent = scale * h / innerHeight; // how big the shape really is on screen, which sets the point size
+      // Behind words: the airy globe shows as strongly as on a PC (a phone has fewer points, so on black
+      // they need more light); the solid shapes stay faint, so the text over them is easy to read
+      if (pane || entry) alpha = 0.95;
+      else if (names[back.i] === 'globe') alpha = light ? 0.3 : 0.75;
+      else alpha = Math.min(back.dim, light ? 0.17 : 0.24) * 0.95;
+      if (entry) { // the same size and place as in its window, on the larger canvas
+        const r = entry.el.getBoundingClientRect(), tall = h;
+        h = r.height;
+        scale = Math.min(halfH * r.width / r.height / 4.1, (2 * halfH) / 6.2) * h / tall;
+        x = ((r.left + r.width / 2) / w * 2 - 1) * halfW;
+        y = (1 - (r.top + r.height / 2) / tall * 2) * halfH;
+        apparent = scale * tall / innerHeight;
+      } else apparent = scale * h / innerHeight; // how big the shape really is on screen, which sets the point size
       baseSize = 36 * dpr * Math.min(1.35, Math.max(0.7, innerHeight / 850));
     }
+    uniforms.uCalm.value = back && names[back.i] !== 'globe' ? 0.15 : 1;
+    uniforms.uSpread.value = entry ? 2.4 : 1; // drawn small on a tall screen, so thrown further to fill it
     group.position.set(x, y, 0);
     group.scale.setScalar(scale);
     apparent ??= scale;
@@ -623,7 +644,7 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
     // When the face has arrived, the real photograph takes over and the particles step aside, so nothing
     // is drawn on top of it. Particles are only seen while it assembles or changes into another shape.
     const faceNow = blend(names[from.i] === 'portrait' ? 1 : 0, names[to.i] === 'portrait' ? 1 : 0);
-    const follow = pane ? 1 : Math.min(1, ease * 2); // a window's picture is complete in one pass
+    const follow = wide ? Math.min(1, ease * 2) : 1; // on small screens a picture is complete in one pass
     if (picture) {
       const arrived = THREE.MathUtils.smoothstep(faceNow, 0.75, 1) * (1 - THREE.MathUtils.smoothstep(uniforms.uScatter.value, 0.01, 0.2));
       const strength = 1;
@@ -668,7 +689,7 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
     const g = pane.canvas.getContext('2d');
     g.clearRect(0, 0, canvas.width, canvas.height);
     g.drawImage(canvas, 0, 0);
-    if (pane.fresh) { pane.fresh = false; showBack(); }
+    pane.fresh = false;
   }
   renderer.setAnimationLoop(frame);
 
@@ -678,26 +699,26 @@ export function createScene(canvas, { keys: first, photo = null, reduced = false
     if (innerWidth === paneWidth) return;
     paneWidth = innerWidth;
     panes.forEach((p) => { p.fresh = true; });
-    backShape = null;
   });
 
   addEventListener('themechange', () => {
     paint();
     panes.forEach((p) => { p.fresh = true; });
-    backShape = null;
     if (wide) renderer.render(scene, cam);
   });
 
   return {
     setKeys(next) {
       bridge = { from: showing, t: 0 };
+      behindKey = null;
       keys = next;
       progress = null;
       Object.assign(want, { index: 0, p: 0 });
     },
     // index: section being left, p: how far towards the next one. setPanes: the windows of small screens
-    set(index, p) { resize(); Object.assign(want, { index, p }); showBack(); },
+    set(index, p) { resize(); Object.assign(want, { index, p }); },
     setPanes,
+    behind(key) { behindKey = key; },
     assemble() { gsap.to(uniforms.uScatter, { value: 0, duration: 2.2, ease: 'expo.out' }); },
     wave() { gsap.fromTo(uniforms.uWave, { value: 0.001 }, { value: 1, duration: 1.6, ease: 'power2.out', onComplete: () => { uniforms.uWave.value = 0; } }); },
   };

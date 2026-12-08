@@ -8,10 +8,10 @@ export default function Research() {
   return (
     <>
       <section className="hero page-hero" data-shape="lungs" data-side="1" data-accent="#ff4d5e">
-        <div className="stage-gap" aria-hidden="true"></div>
         <div className="col">
           <p className="mono hero-kicker reveal">Bachelor's research, IEEE ASPCON 2025, Kolkata</p>
           <h1><Split as="span" className="paper-title">{"Automated Diagnosis of Lung Diseases Linked to Smoking via CNNs and SMOTE-Enhanced Imaging Data"}</Split></h1>
+          <div className="stage-gap" aria-hidden="true"></div>
           <p className="lead reveal"><b>Hiren Gorasia</b> (first author), Soram Wanglen, Anjali Diwan</p>
           <p className="intro reveal">Department of Computer Engineering, Marwadi University, Rajkot. Proceedings pages 260–265.</p>
           <p className="intro about reveal">Interpreting chest scans manually demands both time and expertise. We explored whether a neural network could undertake the initial classification. This study examines how a custom CNN, balanced with SMOTE, performed across five classes of CT and X-ray imagery.</p>
@@ -81,9 +81,9 @@ export default function Research() {
         </div>
       </section>
       <Link className="next" to="/aalvira.html" data-shape="funnel" data-side="1" data-accent="#ff9a2e" data-dim="0.95">
-        <div className="stage-gap" aria-hidden="true"></div>
         <span className="mono">Explore more</span>
         <strong>Aalvira <i>→</i></strong>
+        <div className="stage-gap" aria-hidden="true"></div>
       </Link>
     <Contact />
     </>

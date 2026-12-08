@@ -7,10 +7,10 @@ export default function Erp() {
   return (
     <>
       <section className="hero page-hero" data-shape="lattice" data-side="1" data-accent="#c6f24e">
-        <div className="stage-gap" aria-hidden="true"></div>
         <div className="col">
           <p className="mono hero-kicker reveal">Client ERP for AUM SmartTech, Mombasa</p>
           <h1><span className="line"><Split as="span">{"One system,"}</Split></span><span className="line"><Split as="em">{"one truth."}</Split></span></h1>
+          <div className="stage-gap" aria-hidden="true"></div>
           <p className="lead reveal">One job, scattered everywhere. <em>Something always slips.</em></p>
           <p className="intro reveal">Each stage should inherit the full context of the one before it. This ERP unifies the journey from site inspection to payment, while a dedicated portal grants customers transparent access to their quotations, projects and invoices.</p>
           <dl className="facts reveal"><div><dt>Platform</dt><dd>Frappe / ERPNext</dd></div><div><dt>Client</dt><dd>AUM SmartTech</dd></div><div><dt>Includes</dt><dd>Customer portal</dd></div></dl>
@@ -48,9 +48,9 @@ export default function Erp() {
         </div>
       </section>
       <Link className="next" to="/website.html" data-shape="browser" data-side="1" data-accent="#4d9bff" data-dim="0.95">
-        <div className="stage-gap" aria-hidden="true"></div>
         <span className="mono">Explore more</span>
         <strong>AUM SmartTech website <i>→</i></strong>
+        <div className="stage-gap" aria-hidden="true"></div>
       </Link>
     <Contact />
     </>

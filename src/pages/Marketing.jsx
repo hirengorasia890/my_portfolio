@@ -7,10 +7,10 @@ export default function Marketing() {
   return (
     <>
       <section className="hero page-hero" data-shape="hub" data-side="1" data-accent="#ffd23f">
-        <div className="stage-gap" aria-hidden="true"></div>
         <div className="col">
           <p className="mono hero-kicker reveal">Trikon Marketing Hub, built for agencies</p>
           <h1><span className="line"><Split as="span">{"Marketing"}</Split></span><span className="line"><Split as="em">{"that answers back."}</Split></span></h1>
+          <div className="stage-gap" aria-hidden="true"></div>
           <p className="lead reveal">Every client, a maze of tools. <em>Every answer, hours away.</em></p>
           <p className="intro reveal">Agencies deserve answers, not another round of tab-hopping. Marketing Hub unites Search Console, GA4, Google Ads and Meta Ads in one secure workspace, where an AI Growth agent interprets each client's data and replies in plain language.</p>
           <dl className="facts reveal"><div><dt>Built for</dt><dd>Marketing agencies</dd></div><div><dt>Differentiator</dt><dd>Multi-agent AI</dd></div><div><dt>Status</dt><dd>In development</dd></div></dl>
@@ -51,9 +51,9 @@ export default function Marketing() {
         </div>
       </section>
       <Link className="next" to="/research.html" data-shape="lungs" data-side="1" data-accent="#ff4d5e" data-dim="0.95">
-        <div className="stage-gap" aria-hidden="true"></div>
         <span className="mono">Explore more</span>
         <strong>Lung disease research <i>→</i></strong>
+        <div className="stage-gap" aria-hidden="true"></div>
       </Link>
     <Contact />
     </>

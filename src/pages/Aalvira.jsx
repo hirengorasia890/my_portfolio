@@ -9,10 +9,10 @@ export default function Aalvira() {
   return (
     <>
       <section className="hero page-hero" data-shape="funnel" data-side="1" data-accent="#ff9a2e">
-        <div className="stage-gap" aria-hidden="true"></div>
         <div className="col">
           <p className="mono hero-kicker reveal">AI-powered sales automation</p>
           <h1><span className="line"><Split as="span">{"Aalvira"}</Split></span><span className="line"><Split as="em">{"never lets go."}</Split></span></h1>
+          <div className="stage-gap" aria-hidden="true"></div>
           <p className="lead reveal">Most leads don't say no. <em>They just never get a follow-up.</em></p>
           <p className="intro reveal">Consistent follow-up should never hinge on memory. Aalvira consolidates leads from multiple platforms, orchestrates personalised outreach across email and WhatsApp, and seamlessly synchronises each response with your CRM, empowering your sales team to act with precision rather than guesswork.</p>
           <dl className="facts reveal"><div><dt>Category</dt><dd>Sales engagement platform</dd></div><div><dt>Channels</dt><dd>Email and WhatsApp</dd></div><div><dt>Integrates with</dt><dd>Your CRM</dd></div></dl>
@@ -63,9 +63,9 @@ export default function Aalvira() {
         </div>
       </section>
       <Link className="next" to="/erp.html" data-shape="lattice" data-side="1" data-accent="#c6f24e" data-dim="0.95">
-        <div className="stage-gap" aria-hidden="true"></div>
         <span className="mono">Explore more</span>
         <strong>AUM ERP <i>→</i></strong>
+        <div className="stage-gap" aria-hidden="true"></div>
       </Link>
     <Contact />
     </>

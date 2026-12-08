@@ -32,6 +32,10 @@ export function followPage(main) {
       if (t > 0) { from = i - 1; p = t; }
     }
     scene?.set(from, p);
+    // small screens: text with no window of its own has its section's shape behind it, as on a PC
+    const reading = sections.find((s) => { const r = s.getBoundingClientRect(); return r.top <= vh / 2 && r.bottom > vh / 2; });
+    const plain = reading && reading.dataset.shape !== 'portrait' && !reading.querySelector('.stage-gap');
+    scene?.behind(plain ? keys[sections.indexOf(reading)] : null);
     const max = document.documentElement.scrollHeight - vh;
     progress.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
     header.classList.toggle('solid', scrollY > 30);

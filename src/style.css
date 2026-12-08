@@ -551,13 +551,19 @@ footer { font-size: 12px; }
   .grain { display: none; }
 }
 
-/* phones and tablets: each window holds its own picture, which scrolls with the page */
-#backdrop { display: none; }
+/* phones and tablets: each window holds its own picture, which scrolls with the page. The fixed canvas
+   shows only behind text that has no window, fading in and out */
 @media (max-width: 979px) {
-  #gl { display: none; }
-  #backdrop { display: block; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; object-fit: cover; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .35s; }
+  #gl { opacity: 0; }
+  #gl.fade { transition: opacity .45s; }
+  #gl.behind, #gl.enter { opacity: 1; } /* enter: the photograph gathering, swapped for its window in one step */
   .stage-gap { position: relative; }
   .stage-gap canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .body { text-shadow: none; }
 }
 
+/* phones: name first, then its animation, then the story */
+@media (max-width: 979px) {
+  .col > .stage-gap, .next > .stage-gap { margin-top: 8px; margin-bottom: 14px; }
+  .hero.page-hero { padding-top: 86px; } /* the name now comes first: keep it clear of the header */
+}
