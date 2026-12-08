@@ -1,0 +1,5 @@
+node_modules
+dist
+_backup_before_react
+.vite
+.claude

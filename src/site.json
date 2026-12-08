@@ -1,0 +1,58 @@
+[
+  {
+    "file": "index",
+    "name": "Home",
+    "path": "/",
+    "className": "home",
+    "title": "Hiren Gorasia | AI/ML and Software Engineer",
+    "description": "Hiren Gorasia, AI/ML and software engineer: Aalvira lead follow-up, a client ERP, a client website, camera and marketing products, and IEEE research."
+  },
+  {
+    "file": "aalvira",
+    "name": "Aalvira",
+    "path": "/aalvira.html",
+    "className": "t-aalvira",
+    "title": "Aalvira: lead follow-up with CRM sync | Hiren Gorasia",
+    "description": "Aalvira consolidates leads, orchestrates outreach across email and WhatsApp and keeps your CRM current with every response."
+  },
+  {
+    "file": "erp",
+    "name": "Erp",
+    "path": "/erp.html",
+    "className": "t-erp",
+    "title": "AUM ERP: custom ERPNext for an installer | Hiren Gorasia",
+    "description": "A bespoke Frappe and ERPNext application unifying site inspections, online quotation acceptance, project delivery and a customer portal."
+  },
+  {
+    "file": "website",
+    "name": "Website",
+    "path": "/website.html",
+    "className": "t-website",
+    "title": "AUM SmartTech website | Hiren Gorasia",
+    "description": "A commercial website for a CCTV, Wi-Fi and security specialist in Mombasa, built with Next.js."
+  },
+  {
+    "file": "vision",
+    "name": "Vision",
+    "path": "/vision.html",
+    "className": "t-vision",
+    "title": "AUM Vision: face and number plate recognition | Hiren Gorasia",
+    "description": "Intelligent camera software in development: face and number plate recognition, configurable rules, alerts, records and attendance."
+  },
+  {
+    "file": "marketing",
+    "name": "Marketing",
+    "path": "/marketing.html",
+    "className": "t-marketing",
+    "title": "Trikon Marketing Hub: AI marketing analytics for agencies | Hiren Gorasia",
+    "description": "A marketing analytics platform in development for agencies, with Google and Meta data in one place and a multi-agent AI Growth agent."
+  },
+  {
+    "file": "research",
+    "name": "Research",
+    "path": "/research.html",
+    "className": "t-research",
+    "title": "IEEE research: lung disease diagnosis with CNNs | Hiren Gorasia",
+    "description": "An author's summary of an IEEE ASPCON 2025 paper on classifying smoking-related lung diseases from CT and X-ray imagery."
+  }
+]
