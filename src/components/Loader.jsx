@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useRef } from 'react';
 import gsap from 'gsap';
 
-const roles = ['Automation that nurtures revenue', 'Systems with a single source of truth', 'Vision that identifies', 'Research published by IEEE'];
+const roles = ['Intelligent revenue automation', 'Unified enterprise intelligence', 'Precision computer vision', 'First-author IEEE research'];
 
 // opening sequence: counts to 100 while the name is written on screen (first visit only)
 function Loader({ onReveal, onGone }) {
@@ -37,7 +37,7 @@ function Loader({ onReveal, onGone }) {
         <i className="l-rule"></i>
         <p className="l-name"><span><i>Hiren</i></span><span><i><em>Gorasia</em></i></span></p>
         <i className="l-rule"></i>
-        <p className="l-presents">presenting selected work</p>
+        <p className="l-presents">a curated collection of work</p>
         <div className="l-role"><div>{roles.map((r) => <span key={r}>{r}</span>)}</div></div>
       </div>
       <div className="l-bottom"><span>AI/ML &amp; software engineer</span><span className="l-count"><span id="count">0</span></span></div>
